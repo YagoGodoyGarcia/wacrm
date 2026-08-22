@@ -81,7 +81,8 @@ export async function findExistingContactByExternalId(
  * exact matches but only warns on fuzzy ones.
  */
 export function isExactMatch(existing: ExistingContact, phone: string): boolean {
-  return Boolean(existing.phone) && normalizeKey(existing.phone) === normalizeKey(phone);
+  const existingPhone = existing.phone;
+  return existingPhone ? normalizeKey(existingPhone) === normalizeKey(phone) : false;
 }
 
 /**
