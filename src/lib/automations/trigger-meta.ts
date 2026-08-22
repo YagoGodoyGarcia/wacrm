@@ -34,6 +34,9 @@ export const TRIGGER_META: Record<AutomationTriggerType, TriggerPillMeta> = {
   interactive_reply: {
     pillClass: 'border-pink-500/30 bg-pink-500/10 text-pink-300',
   },
+  deal_stage_changed: {
+    pillClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  },
 }
 
 export function triggerMeta(t: AutomationTriggerType | string): TriggerPillMeta {
