@@ -76,7 +76,8 @@ async function processImport(
       }
       const tags = normalizeTags(contact);
       if (tags.length > 0) await setContactTags(db, accountId, auditUserId, result.id, tags);
-      result.created ? created++ : updated++;
+      if (result.created) created++;
+      else updated++;
     } catch (error) {
       failed++;
       if (errors.length < 20) errors.push(error instanceof Error ? error.message : 'Unknown import error');

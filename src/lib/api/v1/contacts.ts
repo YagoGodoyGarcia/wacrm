@@ -130,6 +130,31 @@ export interface ContactInput {
  * `findExistingContact` dedupe + unique-violation race backstop so an
  * API-created contact is indistinguishable from a webhook-created one.
  */
+async function updateExistingContact(
+  db: SupabaseClient,
+  accountId: string,
+  contactId: string,
+  input: ContactInput,
+  normalizedPhone: string | null,
+): Promise<void> {
+  const updates: Record<string, unknown> = {};
+  if (normalizedPhone) updates.phone = normalizedPhone;
+  for (const field of ['name', 'email', 'company', 'external_id', 'tax_id', 'source', 'registered_at'] as const) {
+    if (input[field] !== undefined) updates[field] = input[field];
+  }
+  if (Object.keys(updates).length === 0) return;
+  updates.updated_at = new Date().toISOString();
+  const { error } = await db
+    .from('contacts')
+    .update(updates)
+    .eq('id', contactId)
+    .eq('account_id', accountId);
+  if (error) {
+    console.error('[api/v1/contacts] existing contact update error:', error);
+    throw new ContactError('Failed to update contact', 500);
+  }
+}
+
 export async function findOrCreateContact(
   db: SupabaseClient,
   accountId: string,
@@ -151,10 +176,16 @@ export async function findOrCreateContact(
   const existingByExternalId = input.external_id
     ? await findExistingContactByExternalId(db, accountId, input.external_id)
     : null;
-  if (existingByExternalId) return { id: existingByExternalId.id, created: false };
+  if (existingByExternalId) {
+    await updateExistingContact(db, accountId, existingByExternalId.id, input, sanitized);
+    return { id: existingByExternalId.id, created: false };
+  }
 
   const existing = sanitized ? await findExistingContact(db, accountId, sanitized) : null;
-  if (existing) return { id: existing.id, created: false };
+  if (existing) {
+    await updateExistingContact(db, accountId, existing.id, input, sanitized);
+    return { id: existing.id, created: false };
+  }
 
   const { data: created, error } = await db
     .from('contacts')
