@@ -9,20 +9,29 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe';
+import {
+  findExistingContact,
+  findExistingContactByExternalId,
+  isUniqueViolation,
+} from '@/lib/contacts/dedupe';
 import { resolveImportTagIds } from '@/lib/contacts/resolve-import-tags';
 import { sanitizePhoneForMeta, isValidE164 } from '@/lib/whatsapp/phone-utils';
 
 /** Row select that embeds the contact's tags for serialization. */
-export const CONTACT_SELECT = '*, contact_tags(tags(*))';
+export const CONTACT_SELECT = '*, contact_tags(tags(*)), contact_custom_values(value, custom_fields(field_name))';
 
 export interface ApiContact {
   id: string;
-  phone: string;
+  phone: string | null;
   name: string | null;
   email: string | null;
   company: string | null;
   avatar_url: string | null;
+  external_id: string | null;
+  tax_id: string | null;
+  source: string | null;
+  registered_at: string | null;
+  custom_fields: Record<string, string>;
   tags: { id: string; name: string; color: string }[];
   created_at: string;
   updated_at: string;
@@ -45,11 +54,21 @@ export function serializeContact(row: Record<string, unknown>): ApiContact {
   const joins = (row.contact_tags as RawTagJoin[] | undefined) ?? [];
   return {
     id: row.id as string,
-    phone: row.phone as string,
+    phone: (row.phone as string | null) ?? null,
     name: (row.name as string | null) ?? null,
     email: (row.email as string | null) ?? null,
     company: (row.company as string | null) ?? null,
     avatar_url: (row.avatar_url as string | null) ?? null,
+    external_id: (row.external_id as string | null) ?? null,
+    tax_id: (row.tax_id as string | null) ?? null,
+    source: (row.source as string | null) ?? null,
+    registered_at: (row.registered_at as string | null) ?? null,
+    custom_fields: (row.contact_custom_values as Array<{ value: string | null; custom_fields: { field_name: string } | null }> | undefined ?? [])
+      .filter((v) => v.custom_fields?.field_name)
+      .reduce<Record<string, string>>((fields, v) => {
+        fields[v.custom_fields!.field_name] = v.value ?? '';
+        return fields;
+      }, {}),
     tags: joins
       .map((j) => j.tags)
       .filter((t): t is NonNullable<RawTagJoin['tags']> => t != null)
@@ -94,10 +113,15 @@ export async function resolveAuditUserId(
 }
 
 export interface ContactInput {
-  phone: string;
+  phone?: string | null;
   name?: string | null;
   email?: string | null;
   company?: string | null;
+  external_id?: string | null;
+  tax_id?: string | null;
+  source?: string | null;
+  registered_at?: string | null;
+  custom_fields?: Record<string, unknown>;
 }
 
 /**
@@ -112,15 +136,24 @@ export async function findOrCreateContact(
   auditUserId: string,
   input: ContactInput
 ): Promise<{ id: string; created: boolean }> {
-  const sanitized = sanitizePhoneForMeta(input.phone);
-  if (!isValidE164(sanitized)) {
+  const rawPhone = input.phone?.trim() ?? '';
+  const sanitized = rawPhone ? sanitizePhoneForMeta(rawPhone) : null;
+  if (!sanitized && !input.email?.trim()) {
+    throw new ContactError("at least one of 'phone' or 'email' is required", 400);
+  }
+  if (sanitized && !isValidE164(sanitized)) {
     throw new ContactError(
       "'phone' must be a valid phone number in E.164 format (e.g. +14155550123)",
       400
     );
   }
 
-  const existing = await findExistingContact(db, accountId, sanitized);
+  const existingByExternalId = input.external_id
+    ? await findExistingContactByExternalId(db, accountId, input.external_id)
+    : null;
+  if (existingByExternalId) return { id: existingByExternalId.id, created: false };
+
+  const existing = sanitized ? await findExistingContact(db, accountId, sanitized) : null;
   if (existing) return { id: existing.id, created: false };
 
   const { data: created, error } = await db
@@ -129,9 +162,13 @@ export async function findOrCreateContact(
       account_id: accountId,
       user_id: auditUserId,
       phone: sanitized,
-      name: input.name ?? sanitized,
+      name: input.name ?? sanitized ?? input.email ?? null,
       email: input.email ?? null,
       company: input.company ?? null,
+      external_id: input.external_id ?? null,
+      tax_id: input.tax_id ?? null,
+      source: input.source ?? null,
+      registered_at: input.registered_at ?? null,
     })
     .select('id')
     .single();
@@ -140,7 +177,11 @@ export async function findOrCreateContact(
     // Lost a race against a concurrent create — the unique index
     // rejected the duplicate. Re-resolve to the winner.
     if (isUniqueViolation(error)) {
-      const raced = await findExistingContact(db, accountId, sanitized);
+      const racedByExternalId = input.external_id
+        ? await findExistingContactByExternalId(db, accountId, input.external_id)
+        : null;
+      if (racedByExternalId) return { id: racedByExternalId.id, created: false };
+      const raced = sanitized ? await findExistingContact(db, accountId, sanitized) : null;
       if (raced) return { id: raced.id, created: false };
     }
     console.error('[api/v1/contacts] create error:', error);
@@ -148,6 +189,67 @@ export async function findOrCreateContact(
   }
 
   return { id: created.id, created: true };
+}
+
+/**
+ * Upsert custom field values for a contact. Field definitions are account-scoped
+ * and created lazily so Athena can introduce a new field without a migration.
+ * Null values clear the corresponding value.
+ */
+export async function setContactCustomFields(
+  db: SupabaseClient,
+  accountId: string,
+  auditUserId: string,
+  contactId: string,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const entries = Object.entries(values).filter(([name]) => name.trim().length > 0);
+  if (entries.length === 0) return;
+
+  const names = entries.map(([name]) => name.trim());
+  const { data: definitions, error: definitionsError } = await db
+    .from('custom_fields')
+    .select('id, field_name')
+    .eq('account_id', accountId)
+    .in('field_name', names);
+  if (definitionsError) throw new ContactError('Failed to read custom fields', 500);
+
+  const definitionByName = new Map(
+    (definitions ?? []).map((field) => [field.field_name as string, field.id as string])
+  );
+  const missing = names.filter((name) => !definitionByName.has(name));
+  if (missing.length > 0) {
+    const { data: created, error: createError } = await db
+      .from('custom_fields')
+      .insert(missing.map((field_name) => ({
+        account_id: accountId,
+        user_id: auditUserId,
+        field_name,
+        field_type: 'text',
+      })))
+      .select('id, field_name');
+    if (createError) throw new ContactError('Failed to create custom fields', 500);
+    for (const field of created ?? []) {
+      definitionByName.set(field.field_name as string, field.id as string);
+    }
+  }
+
+  const updates = entries
+    .map(([name, value]) => {
+      const customFieldId = definitionByName.get(name.trim());
+      if (!customFieldId) return null;
+      return {
+        contact_id: contactId,
+        custom_field_id: customFieldId,
+        value: value == null ? null : String(value),
+      };
+    })
+    .filter((row): row is { contact_id: string; custom_field_id: string; value: string | null } => row !== null);
+
+  const { error } = await db
+    .from('contact_custom_values')
+    .upsert(updates, { onConflict: 'contact_id,custom_field_id' });
+  if (error) throw new ContactError('Failed to save custom fields', 500);
 }
 
 /**

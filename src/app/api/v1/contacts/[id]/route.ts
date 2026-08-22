@@ -13,6 +13,7 @@ import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
   getContactById,
   setContactTags,
+  setContactCustomFields,
   resolveAuditUserId,
   ContactError,
 } from '@/lib/api/v1/contacts';
@@ -57,7 +58,7 @@ export async function PATCH(
     // untouched); `null` clears it, a string sets it, and any other
     // type is a 400 rather than a silently-ignored no-op.
     const updates: Record<string, unknown> = {};
-    for (const field of ['name', 'email', 'company'] as const) {
+    for (const field of ['name', 'email', 'company', 'external_id', 'tax_id', 'source', 'registered_at'] as const) {
       if (!(field in body)) continue;
       const value = body[field];
       if (value === null || typeof value === 'string') {
@@ -78,6 +79,17 @@ export async function PATCH(
         console.error('[api/v1/contacts] update error:', error);
         return fail('internal', 'Failed to update contact', 500);
       }
+    }
+
+    if (body.custom_fields && typeof body.custom_fields === 'object' && !Array.isArray(body.custom_fields)) {
+      const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);
+      await setContactCustomFields(
+        ctx.supabase,
+        ctx.accountId,
+        auditUserId,
+        id,
+        body.custom_fields as Record<string, unknown>,
+      );
     }
 
     if (Array.isArray(body.tags)) {

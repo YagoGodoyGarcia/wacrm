@@ -21,7 +21,7 @@ export function normalizeKey(phone: string): string {
 /** Minimal shape we need back from a contacts lookup. */
 export interface ExistingContact {
   id: string;
-  phone: string;
+  phone: string | null;
   name?: string | null;
   [key: string]: unknown;
 }
@@ -51,8 +51,28 @@ export async function findExistingContact(
   if (error || !data) return null;
 
   return (
-    (data as ExistingContact[]).find((c) => phonesMatch(c.phone, phone)) ?? null
+    (data as ExistingContact[]).find((c) => c.phone && phonesMatch(c.phone, phone)) ?? null
   );
+}
+
+/** Find a contact by the stable external identifier inside one account. */
+export async function findExistingContactByExternalId(
+  db: SupabaseClient,
+  accountId: string,
+  externalId: string,
+): Promise<ExistingContact | null> {
+  const normalized = externalId.trim();
+  if (!normalized) return null;
+
+  const { data, error } = await db
+    .from("contacts")
+    .select("*")
+    .eq("account_id", accountId)
+    .eq("external_id", normalized)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return data as ExistingContact;
 }
 
 /**
@@ -61,7 +81,7 @@ export async function findExistingContact(
  * exact matches but only warns on fuzzy ones.
  */
 export function isExactMatch(existing: ExistingContact, phone: string): boolean {
-  return normalizeKey(existing.phone) === normalizeKey(phone);
+  return Boolean(existing.phone) && normalizeKey(existing.phone) === normalizeKey(phone);
 }
 
 /**

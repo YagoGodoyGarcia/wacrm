@@ -20,6 +20,7 @@ import {
   serializeContact,
   findOrCreateContact,
   setContactTags,
+  setContactCustomFields,
   getContactById,
   resolveAuditUserId,
   ContactError,
@@ -105,9 +106,10 @@ export async function POST(request: Request) {
       return fail('bad_request', 'Request body must be a JSON object', 400);
     }
 
-    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
-    if (!phone) {
-      return fail('bad_request', "'phone' is required", 400);
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : null;
+    const email = typeof body.email === 'string' ? body.email.trim() : null;
+    if (!phone && !email) {
+      return fail('bad_request', "at least one of 'phone' or 'email' is required", 400);
     }
 
     const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);
@@ -119,10 +121,24 @@ export async function POST(request: Request) {
       {
         phone,
         name: typeof body.name === 'string' ? body.name : undefined,
-        email: typeof body.email === 'string' ? body.email : undefined,
+        email,
         company: typeof body.company === 'string' ? body.company : undefined,
+        external_id: typeof body.external_id === 'string' ? body.external_id : undefined,
+        tax_id: typeof body.tax_id === 'string' ? body.tax_id : undefined,
+        source: typeof body.source === 'string' ? body.source : undefined,
+        registered_at: typeof body.registered_at === 'string' ? body.registered_at : undefined,
       }
     );
+
+    if (body.custom_fields && typeof body.custom_fields === 'object' && !Array.isArray(body.custom_fields)) {
+      await setContactCustomFields(
+        ctx.supabase,
+        ctx.accountId,
+        auditUserId,
+        id,
+        body.custom_fields as Record<string, unknown>,
+      );
+    }
 
     if (Array.isArray(body.tags)) {
       await setContactTags(
