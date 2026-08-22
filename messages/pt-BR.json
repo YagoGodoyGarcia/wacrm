@@ -63,19 +63,19 @@
   "Dashboard": {
     "page": {
       "title": "Dashboard",
-      "description": "Análises ao vivo de conversas, contatos, negócios, transmissões e automações.",
+      "description": "Visão operacional de conversas, clientes, rifas, reativação e automações.",
       "activeConversations": "Conversas ativas",
       "newContactsToday": "Novos contatos hoje",
-      "openDealsValue": "Valor em negócios abertos",
+      "openDealsValue": "Valor em rifas abertas",
       "messagesSentToday": "Mensagens enviadas hoje",
       "newTodayVsYesterday": "novos hoje vs. ontem",
       "vsYesterday": "vs. ontem",
-      "openDeals": "{count} {count, plural, =1 {negócio aberto} other {negócios abertos}}",
+      "openDeals": "{count} {count, plural, =1 {rifa aberta} other {rifas abertas}}",
       "noChange": "Sem mudança {suffix}"
     },
     "quickActions": {
       "newContact": "Novo Contato",
-      "newDeal": "Novo Negócio",
+      "newDeal": "Novo Negócio de Rifa",
       "newBroadcast": "Nova Transmissão",
       "newAutomation": "Nova Automação"
     },
@@ -104,10 +104,10 @@
       "ariaLabel": "Conversas por dia"
     },
     "pipelineDonut": {
-      "title": "Valor do Pipeline",
-      "description": "Negócios abertos por estágio",
-      "noOpenDeals": "Nenhum negócio aberto ainda",
-      "noOpenDealsHint": "Crie negócios em Pipelines para ver o detalhamento por estágio aqui.",
+      "title": "Valor das Rifas",
+      "description": "Rifas abertas por estágio da operação",
+      "noOpenDeals": "Nenhuma rifa aberta ainda",
+      "noOpenDealsHint": "Crie negócios em Pipelines para acompanhar o detalhamento por estágio aqui.",
       "dealCount": "{count} {count, plural, =1 {negócio} other {negócios}}",
       "total": "Total",
       "ariaLabel": "Valor do pipeline por estágio"
@@ -512,7 +512,7 @@
     },
     "form": {
       "editDeal": "Editar Negócio",
-      "newDeal": "Novo Negócio",
+      "newDeal": "Novo Negócio de Rifa",
       "title": "Título",
       "titlePlaceholder": "Título do negócio",
       "contact": "Contato",
