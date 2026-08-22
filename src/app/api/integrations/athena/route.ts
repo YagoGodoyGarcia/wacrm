@@ -4,6 +4,7 @@ import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/acco
 import { encrypt } from '@/lib/whatsapp/encryption';
 import {
   DEFAULT_ATHENA_MAPPING,
+  DEFAULT_ATHENA_DEAL_MAPPING,
   DEFAULT_ATHENA_SYNC_OPTIONS,
   type ExternalAuthType,
   type ExternalIntegrationSecrets,
@@ -43,6 +44,7 @@ function publicConfig(row: Record<string, unknown> | null) {
     auth_type: (row?.auth_type as ExternalAuthType | null) ?? 'none',
     request_defaults: (row?.request_defaults as Record<string, string> | null) ?? {},
     field_mapping: (row?.field_mapping as Record<string, string> | null) ?? DEFAULT_ATHENA_MAPPING,
+    deal_mapping: (row?.deal_mapping as Record<string, string> | null) ?? DEFAULT_ATHENA_DEAL_MAPPING,
     sync_options: (row?.sync_options as Record<string, unknown> | null) ?? DEFAULT_ATHENA_SYNC_OPTIONS,
     credentials_configured: Boolean(row?.encrypted_credentials),
     last_tested_at: (row?.last_tested_at as string | null) ?? null,
@@ -56,7 +58,7 @@ export async function GET() {
     const ctx = await getCurrentAccount();
     const { data, error } = await ctx.supabase
       .from('external_integrations')
-      .select('id, provider, display_name, enabled, base_url, auth_type, request_defaults, field_mapping, sync_options, encrypted_credentials, last_tested_at, last_sync_at, last_error')
+      .select('id, provider, display_name, enabled, base_url, auth_type, request_defaults, field_mapping, deal_mapping, sync_options, encrypted_credentials, last_tested_at, last_sync_at, last_error')
       .eq('account_id', ctx.accountId)
       .eq('provider', PROVIDER)
       .maybeSingle();
@@ -111,6 +113,7 @@ export async function PUT(request: Request) {
       encrypted_credentials: encryptedCredentials,
       request_defaults: body.request_defaults && typeof body.request_defaults === 'object' && !Array.isArray(body.request_defaults) ? body.request_defaults : {},
       field_mapping: body.field_mapping && typeof body.field_mapping === 'object' && !Array.isArray(body.field_mapping) ? body.field_mapping : DEFAULT_ATHENA_MAPPING,
+      deal_mapping: body.deal_mapping && typeof body.deal_mapping === 'object' && !Array.isArray(body.deal_mapping) ? body.deal_mapping : DEFAULT_ATHENA_DEAL_MAPPING,
       sync_options: body.sync_options && typeof body.sync_options === 'object' && !Array.isArray(body.sync_options) ? body.sync_options : DEFAULT_ATHENA_SYNC_OPTIONS,
       updated_at: new Date().toISOString(),
     };
@@ -118,7 +121,7 @@ export async function PUT(request: Request) {
     const { data, error } = await ctx.supabase
       .from('external_integrations')
       .upsert(row, { onConflict: 'account_id,provider' })
-      .select('id, provider, display_name, enabled, base_url, auth_type, request_defaults, field_mapping, sync_options, encrypted_credentials, last_tested_at, last_sync_at, last_error')
+      .select('id, provider, display_name, enabled, base_url, auth_type, request_defaults, field_mapping, deal_mapping, sync_options, encrypted_credentials, last_tested_at, last_sync_at, last_error')
       .single();
     if (error) throw error;
     return NextResponse.json({ data: publicConfig(data as Record<string, unknown>) });
