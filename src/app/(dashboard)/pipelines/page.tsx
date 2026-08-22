@@ -36,13 +36,18 @@ import { useTranslations } from "next-intl";
 // agent+. The two CTAs gate on different `useCan` capabilities,
 // not on different copy.
 
-// Spec-defined seed — name and color per the product spec.
+// Vertical Aposta Nacional funnel — kept in one source so any newly
+// created operational pipeline uses the same stages as the Athena contract.
 const SPEC_DEFAULT_STAGES = [
-  { name: "New Lead", color: "#3b82f6", position: 0 }, // blue
-  { name: "Qualified", color: "#eab308", position: 1 }, // yellow
-  { name: "Proposal Sent", color: "#f97316", position: 2 }, // orange
-  { name: "Negotiation", color: "#8b5cf6", position: 3 }, // purple
-  { name: "Won", color: "#22c55e", position: 4 }, // green
+  { name: "Cliente Vip", color: "#3b82f6", position: 0 },
+  { name: "Novos Clientes", color: "#22c55e", position: 1 },
+  { name: "Cliente Diário", color: "#14b8a6", position: 2 },
+  { name: "Apostador Abaixo de R$100", color: "#f59e0b", position: 3 },
+  { name: "Federal", color: "#8b5cf6", position: 4 },
+  { name: "Cliente VIP Cassino", color: "#ec4899", position: 5 },
+  { name: "Cliente VIP JB", color: "#ef4444", position: 6 },
+  { name: "10 dias sem Depósito", color: "#f97316", position: 7 },
+  { name: "20 a 30 dias sem depósito", color: "#64748b", position: 8 },
 ];
 
 export default function PipelinesPage() {
@@ -120,7 +125,7 @@ export default function PipelinesPage() {
 
     const { data: pipeline, error } = await supabase
       .from("pipelines")
-      .insert({ user_id: user.id, account_id: accountId, name: "Sales Pipeline" })
+      .insert({ user_id: user.id, account_id: accountId, name: "Aposta Nacional" })
       .select()
       .single();
 
