@@ -7,7 +7,7 @@ export default getRequestConfig(async () => {
   let messages;
   try {
     messages = (await import(`../../messages/${locale}.json`)).default;
-  } catch (error) {
+  } catch {
     // Keep English as a safe fallback if a future locale dictionary is missing.
     messages = (await import(`../../messages/en.json`)).default;
   }
