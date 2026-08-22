@@ -1,5 +1,6 @@
 import { requireApiKey } from '@/lib/auth/api-context';
 import { fail, ok, toApiErrorResponse } from '@/lib/api/v1/respond';
+import { runAutomationsForTrigger } from '@/lib/automations/engine';
 
 const ACTIONS = ['move', 'win', 'lose', 'restore'] as const;
 type DealAction = (typeof ACTIONS)[number];
@@ -51,7 +52,7 @@ export async function POST(request: Request, context: RouteContext) {
 
     const { data: deals, error: loadError } = await ctx.supabase
       .from('deals')
-      .select('id, pipeline_id, stage_id, status')
+      .select('id, contact_id, pipeline_id, stage_id, status')
       .in('id', ids)
       .eq('account_id', ctx.accountId);
     if (loadError) {
@@ -91,6 +92,21 @@ export async function POST(request: Request, context: RouteContext) {
       if (error) {
         results.push({ id, success: false, error: { code: 'update_failed', message: 'Deal could not be updated' } });
       } else {
+        if (action === 'move' && deal.contact_id) {
+          void runAutomationsForTrigger({
+            accountId: ctx.accountId,
+            triggerType: 'deal_stage_changed',
+            contactId: deal.contact_id as string,
+            context: {
+              vars: {
+                deal_id: id,
+                pipeline_id: deal.pipeline_id,
+                previous_stage_id: deal.stage_id,
+                stage_id: destinationStageId,
+              },
+            },
+          });
+        }
         results.push({ id, success: true });
       }
     }

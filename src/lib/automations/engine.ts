@@ -6,6 +6,7 @@ import type {
   ConditionStepConfig,
   KeywordMatchTriggerConfig,
   InteractiveReplyTriggerConfig,
+  DealStageChangedTriggerConfig,
   SendMessageStepConfig,
   SendButtonsStepConfig,
   SendListStepConfig,
@@ -640,6 +641,15 @@ export function triggerMatches(automation: Automation, ctx: AutomationContext | 
       return false
     }
     return cfg.reply_ids.includes(replyId)
+  }
+
+  if (automation.trigger_type === 'deal_stage_changed') {
+    const cfg = automation.trigger_config as DealStageChangedTriggerConfig
+    const pipelineId = String(ctx?.vars?.pipeline_id ?? '')
+    const stageId = String(ctx?.vars?.stage_id ?? '')
+    if (cfg?.pipeline_id && cfg.pipeline_id !== pipelineId) return false
+    if (cfg?.stage_id && cfg.stage_id !== stageId) return false
+    return Boolean(stageId)
   }
 
   return true
