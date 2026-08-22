@@ -1,5 +1,6 @@
 import { requireApiKey } from '@/lib/auth/api-context';
 import { fail, ok, okList, toApiErrorResponse } from '@/lib/api/v1/respond';
+import { resolveAuditUserId } from '@/lib/api/v1/contacts';
 
 const DEAL_SELECT = `
   id, account_id, user_id, pipeline_id, stage_id, contact_id,
@@ -110,6 +111,7 @@ export async function POST(request: Request) {
     const externalId = typeof body.external_id === 'string' && body.external_id.trim()
       ? body.external_id.trim()
       : null;
+    const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);
     const values = {
       account_id: ctx.accountId,
       pipeline_id: resolved.pipelineId,
@@ -120,7 +122,7 @@ export async function POST(request: Request) {
       currency: 'BRL',
       external_id: externalId,
       status: 'open',
-      user_id: ctx.createdBy,
+      user_id: auditUserId,
     };
 
     let row;
