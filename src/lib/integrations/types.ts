@@ -13,9 +13,22 @@ export interface AthenaFieldMapping {
   customFields?: string;
 }
 
+export interface AthenaDealMapping {
+  externalId?: string;
+  contactId?: string;
+  pipelineId?: string;
+  stageId?: string;
+  title?: string;
+  value?: string;
+  status?: string;
+  lossReason?: string;
+}
+
 export interface AthenaSyncOptions {
   contactEndpoint?: string;
   importEndpoint?: string;
+  dealEndpoint?: string;
+  pipelineEndpoint?: string;
   timeoutMs?: number;
   pageSize?: number;
   batchSize?: number;
@@ -33,6 +46,7 @@ export interface ExternalIntegrationConfig {
   authType: ExternalAuthType;
   requestDefaults: Record<string, string>;
   fieldMapping: AthenaFieldMapping;
+  dealMapping: AthenaDealMapping;
   syncOptions: AthenaSyncOptions;
   lastTestedAt: string | null;
   lastSyncAt: string | null;
@@ -61,9 +75,22 @@ export const DEFAULT_ATHENA_MAPPING: AthenaFieldMapping = {
   customFields: 'custom_fields',
 };
 
+export const DEFAULT_ATHENA_DEAL_MAPPING: AthenaDealMapping = {
+  externalId: 'external_id',
+  contactId: 'contact_id',
+  pipelineId: 'pipeline_id',
+  stageId: 'stage_id',
+  title: 'title',
+  value: 'value',
+  status: 'status',
+  lossReason: 'loss_reason',
+};
+
 export const DEFAULT_ATHENA_SYNC_OPTIONS: AthenaSyncOptions = {
   contactEndpoint: '/contacts',
   importEndpoint: '/contacts/import',
+  dealEndpoint: '/deals',
+  pipelineEndpoint: '/pipelines',
   timeoutMs: 15_000,
   pageSize: 100,
   batchSize: 200,
