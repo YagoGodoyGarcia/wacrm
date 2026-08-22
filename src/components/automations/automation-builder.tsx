@@ -136,6 +136,7 @@ const TRIGGER_OPTIONS: { value: AutomationTriggerType }[] = [
   { value: "first_inbound_message" },
   { value: "keyword_match" },
   { value: "interactive_reply" },
+  { value: "deal_stage_changed" },
   { value: "new_contact_created" },
   { value: "conversation_assigned" },
   { value: "tag_added" },
@@ -859,6 +860,35 @@ function TriggerCard({
             )}
             {type === "interactive_reply" && (
               <InteractiveReplyConfig config={config} onChange={onConfigChange} t={t} />
+            )}
+            {type === "deal_stage_changed" && (
+              <div className="space-y-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    ID da pipeline (opcional)
+                  </label>
+                  <Input
+                    placeholder="Pipeline Aposta Nacional"
+                    value={(config.pipeline_id as string) ?? ""}
+                    onChange={(e) => onConfigChange({ ...config, pipeline_id: e.target.value })}
+                    className="bg-muted text-foreground"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    ID do estágio (opcional)
+                  </label>
+                  <Input
+                    placeholder="Estágio de destino"
+                    value={(config.stage_id as string) ?? ""}
+                    onChange={(e) => onConfigChange({ ...config, stage_id: e.target.value })}
+                    className="bg-muted text-foreground"
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Deixe em branco para reagir a qualquer mudança de estágio.
+                </p>
+              </div>
             )}
             {type === "tag_added" && (
               <div>
